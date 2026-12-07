@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { buildPlugin, bundleFiles, DIRECTORY_NOTE, EDITIONS, pluginFiles, PLUGIN_ROOT_LINE, SOURCE_ROOT } from '../scripts/build-plugin.mjs';
+import { buildPlugin, bundleFiles, DIRECTORY_NOTE, DIRECTORY_PARTS, DIRECTORY_TEXT_LIMIT, EDITIONS, pluginFiles, PLUGIN_ROOT_LINE, SOURCE_ROOT, splitNote } from '../scripts/build-plugin.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -87,8 +87,8 @@ test('every packaged relative Node helper reference resolves inside the package'
   }
 });
 
-test('every packaged relative Markdown link resolves to a packaged file or directory', async () => {
-  const files = await pluginFiles();
+for (const edition of Object.keys(EDITIONS)) test(`every relative Markdown link in the ${edition} edition resolves to a packaged file or directory`, async () => {
+  const files = await pluginFiles(SOURCE_ROOT, { edition });
   const names = new Set(files.keys());
   for (const [file, markdown] of packagedMarkdown(files)) {
     for (const target of localLinks(markdown)) {
@@ -220,26 +220,74 @@ test('packaged scripts name no variable like a credential, which the directory s
   assert.deepEqual(offenders, []);
 });
 
-test('the directory edition holds only file types the directory accepts from unverified organizations', async () => {
-  const files = await bundleFiles(SOURCE_ROOT, { edition: 'directory' });
-  const refused = [...files]
-    .filter(([name, content]) => !/(?:\.md|\.json|\.png)$|^LICENSE$/.test(name) || content.subarray(0, 2).toString() === '#!')
-    .map(([name]) => name);
-  assert.deepEqual(refused, []);
-});
+const directoryEditions = Object.keys(DIRECTORY_PARTS);
+const textBytes = files => [...files].filter(([name]) => !name.endsWith('.png')).reduce((sum, [, content]) => sum + content.length, 0);
 
-test('every directory-edition file that names a helper script tells the agent the helpers are absent', async () => {
-  const files = await bundleFiles(SOURCE_ROOT, { edition: 'directory' });
-  for (const [name, text] of packagedMarkdown(files)) {
-    const notes = text.split(DIRECTORY_NOTE).length - 1;
-    if (/scripts\/[a-z-]+\.mjs/.test(text)) assert.equal(notes, 1, name);
-    else assert.ok(notes <= 1, name);
+for (const edition of directoryEditions) {
+  test(`the ${edition} directory plugin holds only file types the directory accepts from unverified organizations`, async () => {
+    const files = await bundleFiles(SOURCE_ROOT, { edition });
+    const refused = [...files]
+      .filter(([name, content]) => !/(?:\.md|\.json|\.png)$|^LICENSE$/.test(name) || content.subarray(0, 2).toString() === '#!')
+      .map(([name]) => name);
+    assert.deepEqual(refused, []);
+  });
+
+  test(`the ${edition} directory plugin stays under the directory's text limit for unverified organizations`, async () => {
+    const bytes = textBytes(await bundleFiles(SOURCE_ROOT, { edition }));
+    assert.ok(bytes <= DIRECTORY_TEXT_LIMIT, `${edition} holds ${(bytes / 1024).toFixed(1)} KiB of text; the limit is ${DIRECTORY_TEXT_LIMIT / 1024} KiB`);
+  });
+
+  test(`every ${edition} file that names a helper script tells the agent the helpers are absent`, async () => {
+    const files = await bundleFiles(SOURCE_ROOT, { edition });
+    for (const [name, text] of packagedMarkdown(files)) {
+      const notes = text.split(DIRECTORY_NOTE).length - 1;
+      if (/scripts\/[a-z-]+\.mjs/.test(text)) assert.equal(notes, 1, name);
+      else assert.ok(notes <= 1, name);
+    }
+    for (const name of ['README.md', 'docs/workflow-contract.md']) {
+      assert.ok(files.get(name).toString('utf8').includes(DIRECTORY_NOTE), name);
+    }
+    assert.ok(!files.has('scripts/collect-research.mjs'));
+    const plugin = JSON.parse(files.get('.claude-plugin/plugin.json'));
+    assert.equal(plugin.name, DIRECTORY_PARTS[edition].name);
+    assert.ok(plugin.documentationUrl.endsWith(`/${EDITIONS[edition]}/README.md`), plugin.documentationUrl);
+  });
+
+  test(`every ${edition} file that names a skill, command or agent from the other plugin carries the two-plugin note once`, async () => {
+    const files = await bundleFiles(SOURCE_ROOT, { edition });
+    const manifest = JSON.parse(await readFile(path.join(SOURCE_ROOT, 'manifest.json'), 'utf8'));
+    const shipped = name => files.has(`skills/${name}/SKILL.md`) || files.has(`commands/${name}.md`) || files.has(`agents/${name}.md`);
+    // Path-shaped references only, so this check does not share the builder's matching rules.
+    const missingSkills = Object.values(manifest.skills).flat().filter(name => !files.has(`skills/${name}/SKILL.md`));
+    const missingCommands = manifest.commands.filter(name => !files.has(`commands/${name}.md`));
+    const missingAgents = manifest.agents.filter(name => !files.has(`agents/${name}.md`));
+    assert.ok(missingSkills.length && missingCommands.length && missingAgents.length, 'a directory plugin should leave out part of the toolkit');
+    const note = splitNote(edition);
+    let noted = 0;
+    for (const [name, text] of packagedMarkdown(files)) {
+      const notes = text.split(note).length - 1;
+      assert.ok(notes <= 1, name);
+      noted += notes;
+      const names = [...missingSkills.filter(skill => text.includes(`skills/${skill}/`)),
+        ...missingCommands.filter(command => text.includes(`\`/${command}\``) || text.includes(`commands/${command}.md`)),
+        ...missingAgents.filter(agent => text.includes(`@${agent}`) || text.includes(`agents/${agent}.md`))];
+      if (names.length) assert.equal(notes, 1, `${name} names ${names.join(', ')} without the two-plugin note`);
+    }
+    assert.ok(noted > 0);
+    assert.ok(!shipped(missingSkills[0]));
+  });
+}
+
+test('the two directory plugins together ship every skill once and every command and agent', async () => {
+  const manifest = JSON.parse(await readFile(path.join(SOURCE_ROOT, 'manifest.json'), 'utf8'));
+  const parts = await Promise.all(directoryEditions.map(edition => bundleFiles(SOURCE_ROOT, { edition })));
+  for (const name of Object.values(manifest.skills).flat()) {
+    assert.equal(parts.filter(files => files.has(`skills/${name}/SKILL.md`)).length, 1, name);
   }
-  for (const name of ['README.md', 'docs/workflow-contract.md']) {
-    assert.ok(files.get(name).toString('utf8').includes(DIRECTORY_NOTE), name);
-  }
-  assert.ok(!files.has('scripts/collect-research.mjs'));
-  assert.match(files.get('.claude-plugin/plugin.json').toString('utf8'), /plugins\/leeward\/README\.md/);
+  for (const name of manifest.commands) assert.ok(parts.some(files => files.has(`commands/${name}.md`)), name);
+  for (const name of manifest.agents) assert.ok(parts.some(files => files.has(`agents/${name}.md`)), name);
+  const names = parts.map(files => JSON.parse(files.get('.claude-plugin/plugin.json')).name);
+  assert.equal(new Set(names).size, names.length);
 });
 
 test('full-edition docs name only helper scripts the edition ships, unless they point at the source checkout', async () => {
