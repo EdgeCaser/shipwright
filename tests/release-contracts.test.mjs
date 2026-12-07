@@ -272,7 +272,10 @@ test('repository validator detects broken handoffs and registrations', async t =
   assert.ok(errors.some(e => e.includes('No assigned agent can execute technical-spec')));
 });
 
-test('research fetch deadline covers a stalled response body', async t => {
+// The deadline must outlast connection and headers on a slow CI runner (150 ms once aborted
+// before fetch resolved on ubuntu-latest), so the abort lands on the stalled body as intended.
+// The test timeout turns a deadline that stops covering the body into a failure, not a hang.
+test('research fetch deadline covers a stalled response body', { timeout: 10_000 }, async t => {
   const { createServer } = await import('node:http');
   const { fetchWithTimeout } = await import('../scripts/collect-research.mjs');
   const server = createServer((_request, response) => {
@@ -283,7 +286,8 @@ test('research fetch deadline covers a stalled response body', async t => {
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => { server.closeAllConnections(); server.close(); });
-  const response = await fetchWithTimeout(`http://127.0.0.1:${server.address().port}/`, {}, 150);
+  const response = await fetchWithTimeout(`http://127.0.0.1:${server.address().port}/`, {}, 2_000);
+  assert.equal(response.status, 200);
   await assert.rejects(response.text(), /abort|timeout/i);
 });
 
