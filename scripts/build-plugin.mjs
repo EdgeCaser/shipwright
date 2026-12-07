@@ -215,9 +215,14 @@ export async function pluginFiles(root = SOURCE_ROOT, { edition = 'full' } = {})
   return files;
 }
 
-/** The directory bundle adds the listing icons, which project installs don't need. */
+/**
+ * The full bundle adds the listing icons, which project installs don't need. The directory
+ * plugins carry no images: its automated review refuses a new plugin's images and fonts it
+ * cannot check, and the listing icon is uploaded in the portal instead.
+ */
 export async function bundleFiles(root = SOURCE_ROOT, options = {}) {
   const files = await pluginFiles(root, options);
+  if (DIRECTORY_PARTS[options.edition]) return files;
   const icon = await readFile(path.join(root, 'assets/shipwright-icon.png'));
   files.set('.claude-plugin/icon.png', icon);
   files.set('assets/icon.png', icon);

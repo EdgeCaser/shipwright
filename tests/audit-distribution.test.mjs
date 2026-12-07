@@ -227,7 +227,8 @@ for (const edition of directoryEditions) {
   test(`the ${edition} directory plugin holds only file types the directory accepts from unverified organizations`, async () => {
     const files = await bundleFiles(SOURCE_ROOT, { edition });
     const refused = [...files]
-      .filter(([name, content]) => !/(?:\.md|\.json|\.png)$|^LICENSE$/.test(name) || content.subarray(0, 2).toString() === '#!')
+      // No images or fonts: the directory's automated review refuses ones it cannot check in a new plugin.
+      .filter(([name, content]) => !/(?:\.md|\.json)$|^LICENSE$/.test(name) || content.subarray(0, 2).toString() === '#!')
       .map(([name]) => name);
     assert.deepEqual(refused, []);
   });
