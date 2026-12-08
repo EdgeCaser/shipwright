@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { buildPlugin, bundleFiles, DIRECTORY_NOTE, DIRECTORY_PARTS, DIRECTORY_TEXT_LIMIT, EDITIONS, pluginFiles, PLUGIN_ROOT_LINE, SOURCE_ROOT, splitNote } from '../scripts/build-plugin.mjs';
+import { buildPlugin, bundleFiles, DIRECTORY_AGENT_DESCRIPTIONS, DIRECTORY_NOTE, DIRECTORY_PARTS, DIRECTORY_TEXT_LIMIT, EDITIONS, pluginFiles, PLUGIN_ROOT_LINE, SOURCE_ROOT, splitNote } from '../scripts/build-plugin.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -245,13 +245,43 @@ for (const edition of directoryEditions) {
       if (/scripts\/[a-z-]+\.mjs/.test(text)) assert.equal(notes, 1, name);
       else assert.ok(notes <= 1, name);
     }
-    for (const name of ['README.md', 'docs/workflow-contract.md']) {
-      assert.ok(files.get(name).toString('utf8').includes(DIRECTORY_NOTE), name);
-    }
+    assert.ok(files.get('docs/workflow-contract.md').toString('utf8').includes(DIRECTORY_NOTE));
     assert.ok(!files.has('scripts/collect-research.mjs'));
     const plugin = JSON.parse(files.get('.claude-plugin/plugin.json'));
     assert.equal(plugin.name, DIRECTORY_PARTS[edition].name);
     assert.ok(plugin.documentationUrl.endsWith(`/${EDITIONS[edition]}/README.md`), plugin.documentationUrl);
+  });
+
+  // The directory shows the README as the listing, and its review policy wants a description that
+  // matches what ships, at least three working example prompts, and data and troubleshooting notes.
+  test(`the ${edition} directory README describes exactly what this plugin ships`, async () => {
+    const files = await bundleFiles(SOURCE_ROOT, { edition });
+    const part = DIRECTORY_PARTS[edition];
+    const readme = files.get('README.md').toString('utf8');
+    assert.match(readme, new RegExp(`^# ${part.displayName}$`, 'm'));
+    for (const heading of ['Try it', 'Data and network', 'Troubleshooting', 'Support']) assert.match(readme, new RegExp(`^## ${heading}$`, 'm'), heading);
+    const examples = readme.split('## Try it')[1].split('\n## ')[0].match(/^- ".+"$/gm) || [];
+    assert.ok(examples.length >= 3, `${examples.length} example prompts`);
+    for (const name of part.commands) assert.ok(readme.includes(`\`/${part.name}:${name}\``), name);
+    for (const name of part.agents) assert.ok(readme.includes(`- \`${name}\`:`), name);
+    const skills = [...files.keys()].filter(name => /^skills\/[^/]+\/SKILL\.md$/.test(name)).map(name => name.split('/')[1]);
+    for (const name of skills) assert.ok(readme.includes(`\`${name}\``), name);
+    assert.match(readme, new RegExp(`^${skills.length} skills, ${part.commands.length} commands and ${part.agents.length} agents\\.$`, 'm'));
+    // Nothing this edition leaves out: no helper commands, collector or source-checkout steps.
+    assert.doesNotMatch(readme, /node "|collect-research|install\.mjs|Run included helpers/);
+    assert.ok(!files.has('docs/plugin-guide.md'));
+    assert.doesNotMatch(readme, /—|--/);
+  });
+
+  test(`the ${edition} directory agents describe their job without asking to be called unprompted`, async () => {
+    const files = await bundleFiles(SOURCE_ROOT, { edition });
+    for (const name of DIRECTORY_PARTS[edition].agents) {
+      const frontmatter = files.get(`agents/${name}.md`).toString('utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/)[1];
+      assert.equal(JSON.parse(frontmatter.match(/^description: (.*)$/m)[1]), DIRECTORY_AGENT_DESCRIPTIONS[name], name);
+      assert.doesNotMatch(frontmatter, /proactive|continuously/i, name);
+      // Bash only ran the helper scripts this edition leaves out.
+      assert.doesNotMatch(frontmatter, /^ {2}- Bash\s*$/m, name);
+    }
   });
 
   test(`every ${edition} file that names a skill, command or agent from the other plugin carries the two-plugin note once`, async () => {

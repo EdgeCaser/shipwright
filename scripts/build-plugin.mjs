@@ -28,6 +28,17 @@ export const DIRECTORY_PARTS = {
     schemas: ['strategy'],
     keywords: ['product-management', 'pm', 'strategy', 'discovery', 'positioning', 'pricing', 'gtm', 'customer-research'],
     exampleCommand: 'strategy',
+    summary: [
+      'Leeward Strategy gives Claude product-management frameworks for the early, uncertain part of the job: working out who the customer is, how big the market is, where to position, and what to charge.',
+      'Each skill asks for evidence before it recommends anything, and marks the claims that still rest on a guess. If you only have an hour and a hunch, it will say so instead of dressing the hunch up as research.',
+    ],
+    examples: [
+      'Size the market for a scheduling tool aimed at independent physical therapy clinics.',
+      'Run a competitive analysis of our product against the tools our customers mention most.',
+      'Write a positioning statement for a B2B analytics product that is moving upmarket.',
+      'We are raising prices next quarter. Build a pricing strategy and an experiment to test it first.',
+      'Here are 40 survey answers from customers who cancelled. What patterns do you see?',
+    ],
   },
   delivery: {
     name: 'leeward-delivery',
@@ -42,7 +53,30 @@ export const DIRECTORY_PARTS = {
     schemas: ['prd', 'challenge-report'],
     keywords: ['product-management', 'pm', 'prd', 'technical-spec', 'sprint-planning', 'okrs', 'metrics', 'stakeholder-updates'],
     exampleCommand: 'write-prd',
+    summary: [
+      'Leeward Delivery covers the work that starts once a decision is made: writing the PRD, breaking it into epics and stories, planning sprints, setting metrics and OKRs, and telling stakeholders where things stand.',
+      'It also includes a red-team review. Point it at a finished artifact and it reads the document the way a skeptical executive would, looking for unsupported claims, scope drift and problems buried on page four.',
+    ],
+    examples: [
+      'Write a PRD for adding offline mode to our mobile app.',
+      'Break this PRD into epics and user stories with acceptance criteria.',
+      'Plan a two-week sprint for a team of five from this backlog.',
+      'Draft a stakeholder update: the launch slips a week because a vendor missed a delivery.',
+      'Red-team this design review before I send it to leadership.',
+    ],
   },
+};
+// Directory listings are judged on whether each description says exactly what the agent does and
+// when to use it, without nudging Claude to call it unasked. These replace the source descriptions
+// in the directory plugins only.
+export const DIRECTORY_AGENT_DESCRIPTIONS = {
+  'discovery-researcher': 'Research agent for market sizing, competitive analysis, interview synthesis and evidence gathering. Use when the user asks for product research or for the evidence behind a decision.',
+  'strategy-planner': 'Strategy agent for product strategy, positioning, prioritization and roadmap trade-offs. Use when the user asks to turn evidence into a strategic decision.',
+  'customer-intelligence': 'Customer insight agent for feedback synthesis, churn analysis, journey mapping and voice-of-customer reports. Use when the user shares customer feedback or asks why customers leave.',
+  'execution-driver': 'Delivery agent for PRDs, epics, user stories, sprint planning and release notes. Use when the user asks to turn a plan into build-ready artifacts.',
+  'cross-functional-liaison': 'Communication agent for meeting notes, stakeholder updates, decision logs and messages between teams. Use when the user asks for an update or summary for other people.',
+  'red-team': 'Review agent that pressure-tests a finished artifact for unsupported claims, hedging, scope drift and buried issues. Use when the user asks for a critical review before sharing or acting on it.',
+  orchestrator: 'Leeward\'s concierge agent. Asks what the user is trying to accomplish, maps the need to the right skills, agents and workflows, chooses Fast or Rigorous execution, and builds a plan only when the work needs one.',
 };
 export function splitNote(edition) {
   const part = DIRECTORY_PARTS[edition];
@@ -52,7 +86,8 @@ export function splitNote(edition) {
 // Shared by both directory plugins; each adds the evals and schemas for its own artifacts.
 const SHARED_EVALS = ['README', 'pass-fail', 'rubric'];
 // Maintainer release-proof material that no packaged instruction needs; the repository keeps it.
-const DIRECTORY_EXCLUDED_DOCS = ['shipwright-v2-benchmark-scoring-spec', 'shipwright-v2-proof-method', 'shipwright-v2-proof-runbook'];
+// plugin-guide is the full edition's README; each directory plugin gets its own instead.
+const DIRECTORY_EXCLUDED_DOCS = ['shipwright-v2-benchmark-scoring-spec', 'shipwright-v2-proof-method', 'shipwright-v2-proof-runbook', 'plugin-guide'];
 const PROOF_RUNBOOK_URL = 'https://github.com/EdgeCaser/shipwright/blob/main/docs/shipwright-v2-proof-runbook.md';
 const SCRIPT_REFERENCE = /scripts\/[a-z-]+\.mjs/;
 const REPOSITORY_URL = 'https://github.com/EdgeCaser/shipwright';
@@ -106,6 +141,91 @@ function withNotes(text, notes) {
 const ALWAYS_SPLIT_NOTED = new Set(['README.md', 'skills-map.md', 'commands/leeward.md', 'commands/leeward-help.md',
   'commands/start.md', 'agents/orchestrator.md', 'skills/leeward-concierge/SKILL.md']);
 
+function frontmatterField(content, field) {
+  const frontmatter = content.toString('utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] || '';
+  const raw = frontmatter.match(new RegExp(`^${field}: ([^\\r\\n]*)`, 'm'))?.[1]?.trim() || '';
+  return raw.startsWith('"') ? JSON.parse(raw) : raw;
+}
+
+function frontmatterTools(content) {
+  const frontmatter = content.toString('utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] || '';
+  return [...frontmatter.matchAll(/^ {2}- ([A-Za-z]+)\s*$/gm)].map(match => match[1]);
+}
+
+const CATEGORY_LABELS = { discovery: 'Discovery', strategy: 'Strategy', gtm: 'Go-to-market', pricing: 'Pricing',
+  'customer-intelligence': 'Customer intelligence', execution: 'Execution', technical: 'Technical',
+  measurement: 'Measurement', planning: 'Planning', communication: 'Communication' };
+
+export function directoryReadme(edition, files) {
+  const part = DIRECTORY_PARTS[edition];
+  const other = Object.values(DIRECTORY_PARTS).find(candidate => candidate !== part);
+  const manifest = JSON.parse(files.get('manifest.json'));
+  const plugin = JSON.parse(files.get('.claude-plugin/plugin.json'));
+  const command = name => `\`/${part.name}:${name}\``;
+  const commands = part.commands.map(name => `- ${command(name)}: ${frontmatterField(files.get(`commands/${name}.md`), 'description')}`);
+  const agents = part.agents.map(name => `- \`${name}\`: ${frontmatterField(files.get(`agents/${name}.md`), 'description')}`);
+  const skills = Object.entries(manifest.skills).map(([category, names]) =>
+    `- ${CATEGORY_LABELS[category] || category}: ${names.map(name => `\`${name}\``).join(', ')}`)
+    .concat(`- Getting started: ${part.entrySkills.map(name => `\`${name}\``).join(', ')}`);
+  const researchers = part.agents.filter(name => frontmatterTools(files.get(`agents/${name}.md`)).some(tool => /^Web(Search|Fetch)$/.test(tool)));
+  const web = researchers.length
+    ? `The ${researchers.map(name => `\`${name}\``).join(' and ')} agent${researchers.length > 1 ? 's' : ''} can use Claude's own web search and page fetching when you ask for research, so the evidence is current.`
+    : 'None of its agents use web search or fetch pages.';
+  const skillCount = [...files.keys()].filter(name => /^skills\/[^/]+\/SKILL\.md$/.test(name)).length;
+  return `# ${part.displayName}
+
+${part.summary.join('\n\n')}
+
+${part.displayName} is one half of Leeward, an open-source product-management toolkit. ${other.displayName} is the other half and covers ${other.covers}. Each works on its own, and they hand work to each other when both are installed.
+
+## Try it
+
+Ask in plain language, for example:
+
+${part.examples.map(example => `- "${example}"`).join('\n')}
+
+In Claude Code you can also run a workflow by name, such as ${command(part.exampleCommand)}. If you are not sure where to start, ${command('start')} asks what you are working on and picks the workflow for you.
+
+## What's inside
+
+${skillCount} skills, ${part.commands.length} commands and ${part.agents.length} agents.
+
+### Commands
+
+${commands.join('\n')}
+
+### Agents
+
+${agents.join('\n')}
+
+### Skills
+
+${skills.join('\n')}
+
+Claude loads a skill when your request matches it, so you rarely need to name one.
+
+## Data and network
+
+${part.displayName} is written entirely as Markdown instructions. It contains no code and makes no network requests of its own, and it sends nothing to its maintainers. ${web}
+
+Agents return their work in the conversation. They save a file to your project only when you ask for a saved copy.
+
+The privacy policy is at ${plugin.privacyPolicyUrl}.
+
+## Troubleshooting
+
+If the commands don't appear after installing, reload Claude Code, then type \`/${part.name}:\` to see the list. Commands are namespaced, so \`/start\` on its own may belong to another plugin.
+
+Some instructions mention a skill or command that ships with ${other.displayName}. With both plugins installed, Claude uses it. Otherwise Claude does that step from its own knowledge of the framework and tells you it did.
+
+A few instructions mention helper scripts under \`scripts/\`. This edition leaves them out, so Claude skips those steps and notes it in the result. The full edition with the scripts installs from ${REPOSITORY_URL}.
+
+## Support
+
+Report problems or ask questions at ${plugin.supportUrl}. Leeward is MIT licensed, and the source is at ${REPOSITORY_URL}.
+`;
+}
+
 // Explicit distribution allowlist. Never package credentials, local installs or run artifacts.
 export async function pluginFiles(root = SOURCE_ROOT, { edition = 'full' } = {}) {
   if (!EDITIONS[edition]) throw new Error(`Unknown edition: ${edition}`);
@@ -133,6 +253,15 @@ export async function pluginFiles(root = SOURCE_ROOT, { edition = 'full' } = {})
     if (/^(commands\/[^/]+|skills\/[^/]+\/SKILL)\.md$/.test(target)) {
       text = withRoot(withoutMaintainerKeys(text));
       if (!text.includes(PLUGIN_ROOT_LINE)) throw new Error(`No frontmatter to anchor the plugin root line: ${source}`);
+    }
+    if (directory && target.startsWith('agents/')) {
+      const name = target.slice('agents/'.length, -'.md'.length);
+      if (!DIRECTORY_AGENT_DESCRIPTIONS[name]) throw new Error(`No directory description for agent: ${name}`);
+      // Bash existed to run the helper scripts this edition leaves out. Write keeps the
+      // "save it when the PM asks" path open with a narrower tool.
+      text = text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, frontmatter => frontmatter
+        .replace(/^description: [^\r\n]*/m, `description: ${JSON.stringify(DIRECTORY_AGENT_DESCRIPTIONS[name])}`)
+        .replace(/^ {2}- Bash(?=\r?\n)/m, '  - Write'));
     }
     if (directory && target.endsWith('.md')) {
       text = text.replace('`docs/shipwright-v2-proof-runbook.md`', `the [release proof runbook](${PROOF_RUNBOOK_URL})`);
@@ -196,8 +325,13 @@ export async function pluginFiles(root = SOURCE_ROOT, { edition = 'full' } = {})
   for (const file of ['manifest.json', 'skills-map.md', 'LICENSE', 'PRIVACY.md', 'TERMS.md', '.claude-plugin/plugin.json']) await add(file);
   // The source README documents checkout-only development tools. A directory install needs
   // a guide whose links and commands are valid inside this bundle.
-  await add('docs/plugin-guide.md', 'README.md');
-  if (directory) linkAbsentTargetsToRepository(files);
+  if (!directory) await add('docs/plugin-guide.md', 'README.md');
+  if (directory) {
+    linkAbsentTargetsToRepository(files);
+    // The directory shows the README as the listing description, so it is written for the person
+    // deciding whether to install, from what this plugin actually ships.
+    files.set('README.md', Buffer.from(directoryReadme(edition, files)));
+  }
   const plugin = JSON.parse(files.get('.claude-plugin/plugin.json'));
   files.set('.codex-plugin/plugin.json', Buffer.from(JSON.stringify({ name: plugin.name, version: plugin.version,
     description: 'Evidence-backed product management skills and workflows.', skills: './skills/',

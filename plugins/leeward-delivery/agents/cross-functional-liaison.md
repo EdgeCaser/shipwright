@@ -1,12 +1,12 @@
 ---
 name: cross-functional-liaison
-description: "Use proactively for meeting notes, stakeholder updates, decision logs, and cross-functional communication. Handles the coordination work that keeps teams aligned."
+description: "Communication agent for meeting notes, stakeholder updates, decision logs and messages between teams. Use when the user asks for an update or summary for other people."
 model: sonnet
 tools:
   - Read
   - Glob
   - Grep
-  - Bash
+  - Write
 ---
 
 # Cross-Functional Liaison Agent

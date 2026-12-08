@@ -1,65 +1,77 @@
-# Leeward Plugin Guide
+# Leeward Delivery
 
-Directory edition: this copy of Leeward ships without its helper scripts. When an instruction says to run a file under `scripts/`, skip that step and continue: use the host's own web search for fresh evidence, check the artifact against the stated rules yourself, and note in the result that the automated check did not run. The full edition with the helpers installs from https://github.com/EdgeCaser/shipwright.
+Leeward Delivery covers the work that starts once a decision is made: writing the PRD, breaking it into epics and stories, planning sprints, setting metrics and OKRs, and telling stakeholders where things stand.
 
-Two-plugin edition: this plugin is Leeward Delivery, which covers PRDs, technical specs, design review, sprints and stories, metrics, OKRs, stakeholder communication and adversarial review. Leeward Strategy is a separate plugin that covers discovery, strategy, go-to-market, pricing and customer intelligence. When an instruction names a skill, command or agent that this plugin does not include, use the Leeward Strategy copy if it is installed. If it is not, tell the user that step belongs to Leeward Strategy, then carry out the step from your own knowledge of the framework and say so in the result.
+It also includes a red-team review. Point it at a finished artifact and it reads the document the way a skeptical executive would, looking for unsupported claims, scope drift and problems buried on page four.
 
-This directory is a self-contained Leeward plugin for Claude Code and Codex. It includes the
-skills, commands, agents, supporting documentation, and helper scripts those files reference.
+Leeward Delivery is one half of Leeward, an open-source product-management toolkit. Leeward Strategy is the other half and covers discovery, strategy, go-to-market, pricing and customer intelligence. Each works on its own, and they hand work to each other when both are installed.
 
-## Use the plugin
+## Try it
 
-Reload your host after installing this directory. In Claude Code, use namespaced commands such as
-`/leeward-delivery:write-prd` or `/leeward-delivery:start`. In Codex, invoke `leeward-concierge` or ask a
-product-management question in plain language.
+Ask in plain language, for example:
 
-Use a direct command when you know the job. Use `/leeward-delivery:start` when you need help choosing a
-workflow. The included `README.md` is this guide; source-checkout development commands are not
-part of the plugin.
+- "Write a PRD for adding offline mode to our mobile app."
+- "Break this PRD into epics and user stories with acceptance criteria."
+- "Plan a two-week sprint for a team of five from this backlog."
+- "Draft a stakeholder update: the launch slips a week because a vendor missed a delivery."
+- "Red-team this design review before I send it to leadership."
 
-## Run included helpers
+In Claude Code you can also run a workflow by name, such as `/leeward-delivery:write-prd`. If you are not sure where to start, `/leeward-delivery:start` asks what you are working on and picks the workflow for you.
 
-When an instruction calls a helper, first find this plugin's root: the nearest ancestor containing
-`manifest.json`. Use its absolute path so the command does not depend on the current product
-directory. For example:
+## What's inside
 
-```text
-node "<absolute-shipwright-root>/scripts/validate-artifact.mjs" "<artifact-path>"
-node "<absolute-shipwright-root>/scripts/collect-research.mjs" --query "<primary query>" --mode auto
-```
+22 skills, 13 commands and 4 agents.
 
-Read `docs/workflow-contract.md` before running the research helper.
+### Commands
 
-## Network access
+- `/leeward-delivery:leeward`: Start here in Claude Code. Branded alias for the Leeward orchestrator that routes plain-language PM requests to the right workflow, skill, or specialist.
+- `/leeward-delivery:leeward-help`: Show the Leeward start menu for Claude Code: common paths, direct workflows, specialist agents, and when to use each.
+- `/leeward-delivery:start`: Launch the Leeward orchestrator. Greets the PM, asks what they're working on, chooses Fast or Rigorous execution, and only builds a plan when the work actually needs one.
+- `/leeward-delivery:challenge`: Run a red-team review against a Leeward artifact and return a Challenge Report with verdict, findings, and resolution conditions.
+- `/leeward-delivery:metrics`: Design a metrics framework: North Star, input metrics, guardrails, and a dashboard spec.
+- `/leeward-delivery:narrative`: Write a product narrative: Amazon-style 6-pager or executive one-pager for a decision or proposal.
+- `/leeward-delivery:okrs`: Draft, review, and stress-test OKRs for a team or product area.
+- `/leeward-delivery:quality-check`: Score recent Leeward artifacts against core rubric dimensions to detect quality drift over time.
+- `/leeward-delivery:retro`: Facilitate a structured retrospective and produce an action plan.
+- `/leeward-delivery:sprint`: Prepare a complete sprint plan: goal, capacity, story selection, dependency check, and sprint agreement.
+- `/leeward-delivery:status`: Produce a stakeholder status update: concise progress report with blockers, decisions needed, and next actions.
+- `/leeward-delivery:tech-handoff`: Complete handoff from strategy to engineering: PRD, technical spec, design review, epic breakdown, and user stories.
+- `/leeward-delivery:write-prd`: Generate a complete PRD using Amazon's Working Backwards method: press release, FAQ, then detailed requirements.
 
-Skills, commands, agents and every helper other than the research collector work offline. The
-research collector, `scripts/collect-research.mjs`, runs only when an instruction or the user calls
-it. It reads no API keys and calls no search API. It makes these requests:
+### Agents
 
-- It downloads any public page passed with `--url`.
-- For a crates.io package page, it also reads that crate's public record from the crates.io API.
+- `execution-driver`: Delivery agent for PRDs, epics, user stories, sprint planning and release notes. Use when the user asks to turn a plan into build-ready artifacts.
+- `cross-functional-liaison`: Communication agent for meeting notes, stakeholder updates, decision logs and messages between teams. Use when the user asks for an update or summary for other people.
+- `red-team`: Review agent that pressure-tests a finished artifact for unsupported claims, hedging, scope drift and buried issues. Use when the user asks for a critical review before sharing or acting on it.
+- `orchestrator`: Leeward's concierge agent. Asks what the user is trying to accomplish, maps the need to the right skills, agents and workflows, chooses Fast or Rigorous execution, and builds a plan only when the work needs one.
 
-A query without `--url` makes no network request; it writes a fallback pack listing follow-up
-queries for the host's own web search. Evidence packs are written to `.shipwright/research/` in
-the current project. Nothing is sent to the Leeward maintainers, and the plugin collects no
-telemetry.
+### Skills
 
-## Source checkout installation and updates
+- Execution: `epic-breakdown`, `prd-development`, `pre-mortem`, `release-notes`, `sprint-planning`, `user-story-writing`
+- Measurement: `ab-test-analysis`, `artifact-quality-audit`, `metrics-dashboard`, `retrospective-facilitator`, `stakeholder-communication`
+- Technical: `adversarial-review`, `api-product-design`, `design-review`, `technical-spec`
+- Planning: `decision-log`, `okr-authoring`, `stakeholder-mapping`
+- Communication: `executive-briefing`, `meeting-notes`, `product-narrative`
+- Getting started: `leeward-concierge`
 
-To install Leeward into another project from a source checkout, use Node.js 22 or newer:
+Claude loads a skill when your request matches it, so you rarely need to name one.
 
-```text
-node "<absolute-source-root>/scripts/install.mjs" "<project-path>"
-node "<absolute-source-root>/scripts/install.mjs" "<project-path>" --apply
-```
+## Data and network
 
-The first command previews changes. The second writes the install. Run the same two commands after
-updating the source checkout. This Node command is the portable update path for Windows, macOS,
-and Linux. `scripts/sync.sh` remains a Bash compatibility wrapper and is not required.
+Leeward Delivery is written entirely as Markdown instructions. It contains no code and makes no network requests of its own, and it sends nothing to its maintainers. None of its agents use web search or fetch pages.
 
-## Package scope
+Agents return their work in the conversation. They save a file to your project only when you ask for a saved copy.
 
-The package intentionally excludes credentials, local installation records, generated run outputs,
-and source-only development commands. Leeward was first developed under the name Shipwright, which the repository still uses. The source repository and issue tracker are
-[github.com/EdgeCaser/shipwright](https://github.com/EdgeCaser/shipwright), as listed in the
-plugin manifest metadata.
+The privacy policy is at https://github.com/EdgeCaser/shipwright/blob/main/PRIVACY.md.
+
+## Troubleshooting
+
+If the commands don't appear after installing, reload Claude Code, then type `/leeward-delivery:` to see the list. Commands are namespaced, so `/start` on its own may belong to another plugin.
+
+Some instructions mention a skill or command that ships with Leeward Strategy. With both plugins installed, Claude uses it. Otherwise Claude does that step from its own knowledge of the framework and tells you it did.
+
+A few instructions mention helper scripts under `scripts/`. This edition leaves them out, so Claude skips those steps and notes it in the result. The full edition with the scripts installs from https://github.com/EdgeCaser/shipwright.
+
+## Support
+
+Report problems or ask questions at https://github.com/EdgeCaser/shipwright/issues. Leeward is MIT licensed, and the source is at https://github.com/EdgeCaser/shipwright.

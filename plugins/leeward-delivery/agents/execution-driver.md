@@ -1,12 +1,12 @@
 ---
 name: execution-driver
-description: "Use proactively for PRDs, epics, stories, sprint planning, release notes, and execution handoff work. Turns strategy into shippable plans and artifacts."
+description: "Delivery agent for PRDs, epics, user stories, sprint planning and release notes. Use when the user asks to turn a plan into build-ready artifacts."
 model: sonnet
 tools:
   - Read
   - Glob
   - Grep
-  - Bash
+  - Write
 ---
 
 # Execution & Delivery Agent

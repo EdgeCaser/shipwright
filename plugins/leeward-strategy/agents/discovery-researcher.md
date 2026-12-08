@@ -1,12 +1,12 @@
 ---
 name: discovery-researcher
-description: "Use proactively for market sizing, competitive analysis, interview synthesis, and evidence gathering. Gathers and synthesizes research so PMs can make informed decisions."
+description: "Research agent for market sizing, competitive analysis, interview synthesis and evidence gathering. Use when the user asks for product research or for the evidence behind a decision."
 model: sonnet
 tools:
   - Read
   - Glob
   - Grep
-  - Bash
+  - Write
   - WebFetch
   - WebSearch
 ---
