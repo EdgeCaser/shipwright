@@ -1,6 +1,6 @@
 ---
 name: start
-description: "Launch the Leeward orchestrator. Greets the PM, asks what they're working on, chooses Fast or Rigorous execution, and only builds a plan when the work actually needs one."
+description: "Launch the Leeward orchestrator. Asks what product management work you need help with, chooses Fast or Rigorous execution, and only builds a plan when the work actually needs one."
 ---
 
 Leeward root: `${CLAUDE_PLUGIN_ROOT}`. Read Leeward docs and run its helper scripts from that absolute path; it stands in for `<installed-root>` and `<absolute-shipwright-root>` below. If it still shows a variable name, locate the root from this file's path instead.

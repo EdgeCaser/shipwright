@@ -1,6 +1,6 @@
 ---
 name: start
-description: "Launch the Leeward orchestrator. Greets the PM, asks what they're working on, chooses Fast or Rigorous execution, and only builds a plan when the work actually needs one."
+description: "Launch the Leeward orchestrator. Asks what product management work you need help with, chooses Fast or Rigorous execution, and only builds a plan when the work actually needs one."
 ---
 
 # /start, Launch Shipwright

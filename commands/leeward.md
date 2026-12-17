@@ -1,6 +1,6 @@
 ---
 name: leeward
-description: "Start here in Claude Code. Branded alias for the Leeward orchestrator that routes plain-language PM requests to the right workflow, skill, or specialist."
+description: "Start here in Claude Code. Branded alias for the Leeward orchestrator that routes plain-language product management requests to the right workflow, skill, or specialist."
 ---
 
 # /leeward, Start Here

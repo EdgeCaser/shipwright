@@ -1,6 +1,6 @@
 ---
 name: leeward-concierge
-description: "Handle plain-language PM and business-analysis requests with Leeward: research, PRDs, strategy, pricing, discovery, launch plans and decision analysis. Excludes software maintenance of Leeward itself."
+description: "Handle plain-language product management (PM) and business-analysis requests with Leeward: research, PRDs, strategy, pricing, discovery, launch plans and decision analysis. Excludes software maintenance of Leeward itself."
 ---
 
 # Shipwright Concierge

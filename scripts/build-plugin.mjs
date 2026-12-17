@@ -19,7 +19,7 @@ export const DIRECTORY_PARTS = {
     name: 'leeward-strategy',
     displayName: 'Leeward Strategy',
     covers: 'discovery, strategy, go-to-market, pricing and customer intelligence',
-    description: 'PM discovery and strategy for Claude Code: research, competitive analysis, personas, positioning, strategy sessions, launch planning, pricing and customer intelligence. Start with /leeward, or /leeward-help for the menu.',
+    description: 'Product management (PM) skills for discovery and strategy: market research, competitive analysis, personas, positioning, strategy sessions, launch planning, pricing and customer intelligence.',
     categories: ['discovery', 'strategy', 'gtm', 'pricing', 'customer-intelligence'],
     agents: ['discovery-researcher', 'strategy-planner', 'customer-intelligence', 'orchestrator'],
     commands: ['leeward', 'leeward-help', 'start', 'competitive', 'customer-review', 'discover', 'personas', 'plan-launch', 'pricing', 'strategy'],
@@ -44,7 +44,7 @@ export const DIRECTORY_PARTS = {
     name: 'leeward-delivery',
     displayName: 'Leeward Delivery',
     covers: 'PRDs, technical specs, design review, sprints and stories, metrics, OKRs, stakeholder communication and adversarial review',
-    description: 'PM delivery for Claude Code: PRDs, technical handoff, sprint planning, metrics, OKRs, retrospectives, status updates, narratives and adversarial review. Start with /leeward, or /leeward-help for the menu.',
+    description: 'Product management (PM) skills for delivery: PRDs, technical handoff, sprint planning, metrics, OKRs, retrospectives, status updates, product narratives and adversarial review.',
     categories: ['execution', 'technical', 'measurement', 'planning', 'communication'],
     agents: ['execution-driver', 'cross-functional-liaison', 'red-team', 'orchestrator'],
     commands: ['leeward', 'leeward-help', 'start', 'challenge', 'metrics', 'narrative', 'okrs', 'quality-check', 'retro', 'sprint', 'status', 'tech-handoff', 'write-prd'],
@@ -338,7 +338,7 @@ export async function pluginFiles(root = SOURCE_ROOT, { edition = 'full' } = {})
     author: plugin.author, repository: plugin.repository, homepage: plugin.homepage, license: plugin.license,
     interface: {
       displayName: plugin.displayName, developerName: plugin.author.name, category: 'Productivity',
-      shortDescription: 'Evidence-based PM workflows',
+      shortDescription: 'Evidence-based product management',
       longDescription: part
         ? `${part.displayName} provides ${Object.values(JSON.parse(files.get('manifest.json')).skills).flat().length} product-management frameworks for ${part.covers}, with workflow routing, evidence checks and structured handoffs. Its companion plugin, ${Object.values(DIRECTORY_PARTS).find(other => other !== part).displayName}, covers the rest of Leeward.`
         : 'Leeward provides 46 product-management frameworks, workflow routing, evidence checks and structured handoffs for research, pricing, PRDs, strategy and launches.',

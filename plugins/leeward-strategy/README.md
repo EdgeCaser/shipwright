@@ -24,9 +24,9 @@ In Claude Code you can also run a workflow by name, such as `/leeward-strategy:s
 
 ### Commands
 
-- `/leeward-strategy:leeward`: Start here in Claude Code. Branded alias for the Leeward orchestrator that routes plain-language PM requests to the right workflow, skill, or specialist.
+- `/leeward-strategy:leeward`: Start here in Claude Code. Branded alias for the Leeward orchestrator that routes plain-language product management requests to the right workflow, skill, or specialist.
 - `/leeward-strategy:leeward-help`: Show the Leeward start menu for Claude Code: common paths, direct workflows, specialist agents, and when to use each.
-- `/leeward-strategy:start`: Launch the Leeward orchestrator. Greets the PM, asks what they're working on, chooses Fast or Rigorous execution, and only builds a plan when the work actually needs one.
+- `/leeward-strategy:start`: Launch the Leeward orchestrator. Asks what product management work you need help with, chooses Fast or Rigorous execution, and only builds a plan when the work actually needs one.
 - `/leeward-strategy:competitive`: Run competitive analysis in two phases: evidence first, then battlecards and positioning synthesis.
 - `/leeward-strategy:customer-review`: Run a comprehensive customer intelligence review: feedback triage, journey mapping, churn analysis, and executive briefing.
 - `/leeward-strategy:discover`: Run a full discovery cycle: brainstorm opportunities, identify assumptions, prioritize, and design experiments.

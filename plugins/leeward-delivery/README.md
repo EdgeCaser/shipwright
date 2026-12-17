@@ -24,9 +24,9 @@ In Claude Code you can also run a workflow by name, such as `/leeward-delivery:w
 
 ### Commands
 
-- `/leeward-delivery:leeward`: Start here in Claude Code. Branded alias for the Leeward orchestrator that routes plain-language PM requests to the right workflow, skill, or specialist.
+- `/leeward-delivery:leeward`: Start here in Claude Code. Branded alias for the Leeward orchestrator that routes plain-language product management requests to the right workflow, skill, or specialist.
 - `/leeward-delivery:leeward-help`: Show the Leeward start menu for Claude Code: common paths, direct workflows, specialist agents, and when to use each.
-- `/leeward-delivery:start`: Launch the Leeward orchestrator. Greets the PM, asks what they're working on, chooses Fast or Rigorous execution, and only builds a plan when the work actually needs one.
+- `/leeward-delivery:start`: Launch the Leeward orchestrator. Asks what product management work you need help with, chooses Fast or Rigorous execution, and only builds a plan when the work actually needs one.
 - `/leeward-delivery:challenge`: Run a red-team review against a Leeward artifact and return a Challenge Report with verdict, findings, and resolution conditions.
 - `/leeward-delivery:metrics`: Design a metrics framework: North Star, input metrics, guardrails, and a dashboard spec.
 - `/leeward-delivery:narrative`: Write a product narrative: Amazon-style 6-pager or executive one-pager for a decision or proposal.
