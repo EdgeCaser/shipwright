@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { buildPlugin, bundleFiles, DIRECTORY_AGENT_DESCRIPTIONS, DIRECTORY_NOTE, DIRECTORY_PARTS, DIRECTORY_TEXT_LIMIT, EDITIONS, pluginFiles, PLUGIN_ROOT_LINE, SOURCE_ROOT, splitNote } from '../scripts/build-plugin.mjs';
+import { buildPlugin, bundleFiles, DIRECTORY_AGENT_DESCRIPTIONS, DIRECTORY_NOTE, DIRECTORY_PARTS, DIRECTORY_TEXT_LIMIT, EDITIONS, FULL_LISTING, pluginFiles, PLUGIN_ROOT_LINE, SOURCE_ROOT, splitNote } from '../scripts/build-plugin.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -144,7 +144,7 @@ test('a fresh bundle contains the plugin guide and its linked golden-output exam
   t.after(() => rm(root, { recursive: true, force: true }));
   const output = path.join(root, 'bundle');
   await buildPlugin(output);
-  assert.match(await readFile(path.join(output, 'README.md'), 'utf8'), /^# Leeward Plugin Guide/m);
+  assert.match(await readFile(path.join(output, 'docs', 'plugin-guide.md'), 'utf8'), /^# Leeward Plugin Guide/m);
   for (const name of ['prd.md', 'strategy.md', 'design-review.md']) {
     await readFile(path.join(output, 'examples', 'golden-outputs', name), 'utf8');
   }
@@ -218,6 +218,53 @@ test('packaged scripts name no variable like a credential, which the directory s
     .filter(([name, content]) => name.startsWith('scripts/') && credentialName.test(content.toString('utf8')))
     .map(([name]) => name);
   assert.deepEqual(offenders, []);
+});
+
+test('the full edition listing README describes exactly what the plugin ships', async () => {
+  const files = await bundleFiles();
+  const manifest = JSON.parse(files.get('manifest.json'));
+  const plugin = JSON.parse(files.get('.claude-plugin/plugin.json'));
+  const readme = files.get('README.md').toString('utf8');
+  assert.match(readme, new RegExp(`^# ${plugin.displayName}$`, 'm'));
+  for (const heading of ['Try it', 'Data and network', 'Troubleshooting', 'Support']) assert.match(readme, new RegExp(`^## ${heading}$`, 'm'), heading);
+  for (const example of FULL_LISTING.examples) assert.ok(readme.includes(`- "${example}"`), example);
+  const folder = name => [...files.keys()].filter(file => file.startsWith(`${name}/`));
+  const skills = folder('skills').map(file => file.split('/')[1]);
+  for (const file of folder('commands')) assert.ok(readme.includes(`- \`/${plugin.name}:${path.basename(file, '.md')}\`:`), file);
+  for (const file of folder('agents')) assert.ok(readme.includes(`- \`${path.basename(file, '.md')}\`:`), file);
+  for (const name of skills) assert.ok(readme.includes(`\`${name}\``), name);
+  assert.ok(readme.includes(`${skills.length} skills, ${folder('commands').length} commands, ${folder('agents').length} agents and ${folder('scripts').length} helper scripts.`));
+  assert.equal(manifest.commands.length, folder('commands').length);
+  assert.doesNotMatch(readme, /—|--/);
+  for (const target of localLinks(readme)) assert.ok(files.has(target), target);
+});
+
+test('the full edition agents keep Bash for the helpers and do not ask to be called unprompted', async () => {
+  const files = await bundleFiles();
+  for (const [name, description] of Object.entries(DIRECTORY_AGENT_DESCRIPTIONS)) {
+    const frontmatter = files.get(`agents/${name}.md`).toString('utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/)[1];
+    assert.equal(JSON.parse(frontmatter.match(/^description: (.*)$/m)[1]), description, name);
+    assert.doesNotMatch(frontmatter, /proactive|continuously/i, name);
+    assert.match(frontmatter, /^ {2}- Bash\s*$/m, name);
+  }
+});
+
+test('the full edition holds only text files the directory can read, and no images', async () => {
+  const files = await bundleFiles();
+  assert.deepEqual([...files.keys()].filter(name => !/\.(?:md|json|mjs)$|^LICENSE$/.test(name)), []);
+  assert.deepEqual([...files].filter(([, content]) => content.length > 256 * 1024).map(([name]) => name), []);
+});
+
+test('packaged scripts need nothing installed: built-in modules only, no child processes or environment reads', async () => {
+  const { builtinModules } = await import('node:module');
+  for (const [name, content] of await bundleFiles()) {
+    if (!name.startsWith('scripts/')) continue;
+    const text = content.toString('utf8');
+    for (const [, target] of text.matchAll(/^\s*(?:import|export)\b[^;]*?from\s+['"]([^'"]+)['"]/gm)) {
+      assert.ok(target.startsWith('./') || builtinModules.includes(target.replace(/^node:/, '')), `${name} imports ${target}`);
+    }
+    assert.doesNotMatch(text, /child_process|process\.env/, name);
+  }
 });
 
 const directoryEditions = Object.keys(DIRECTORY_PARTS);

@@ -66,9 +66,26 @@ export const DIRECTORY_PARTS = {
     ],
   },
 };
+// The full edition's listing copy. Its commands, agents and skills come from the manifest.
+export const FULL_LISTING = {
+  exampleCommand: 'write-prd',
+  entrySkills: ['leeward-concierge', 'leeward-research-brief'],
+  summary: [
+    'Leeward gives Claude product-management frameworks for the whole job, from working out who the customer is and what to charge through to the PRD, the sprint plan and the stakeholder update.',
+    'The frameworks ask for evidence before they recommend anything, and mark the claims that still rest on a guess. A PRD with no real customer quote gets a visible gap where the quote should go, so nobody mistakes an invented one for research.',
+    'It also includes a red-team review. Point it at a finished document and it looks for unsupported claims, scope drift and problems buried on page four.',
+  ],
+  examples: [
+    'Size the market for a scheduling tool aimed at independent physical therapy clinics.',
+    'We are raising prices next quarter. Build a pricing strategy and an experiment to test it first.',
+    'Here are 40 survey answers from customers who cancelled. What patterns do you see?',
+    'Write a PRD for adding offline mode to our mobile app.',
+    'Red-team this design review before I send it to leadership.',
+  ],
+};
 // Directory listings are judged on whether each description says exactly what the agent does and
 // when to use it, without nudging Claude to call it unasked. These replace the source descriptions
-// in the directory plugins only.
+// in every plugin bundle; project installs keep the source ones.
 export const DIRECTORY_AGENT_DESCRIPTIONS = {
   'discovery-researcher': 'Research agent for market sizing, competitive analysis, interview synthesis and evidence gathering. Use when the user asks for product research or for the evidence behind a decision.',
   'strategy-planner': 'Strategy agent for product strategy, positioning, prioritization and roadmap trade-offs. Use when the user asks to turn evidence into a strategic decision.',
@@ -226,6 +243,72 @@ Report problems or ask questions at ${plugin.supportUrl}. Leeward is MIT license
 `;
 }
 
+export function fullReadme(files) {
+  const manifest = JSON.parse(files.get('manifest.json'));
+  const plugin = JSON.parse(files.get('.claude-plugin/plugin.json'));
+  const command = name => `\`/${plugin.name}:${name}\``;
+  const list = (names, label, folder) => names.map(name => `- ${label(name)}: ${frontmatterField(files.get(`${folder}/${name}.md`), 'description')}`).join('\n');
+  const skills = Object.entries(manifest.skills).map(([category, names]) =>
+    `- ${CATEGORY_LABELS[category] || category}: ${names.map(name => `\`${name}\``).join(', ')}`)
+    .concat(`- Getting started: ${FULL_LISTING.entrySkills.map(name => `\`${name}\``).join(', ')}`);
+  const skillCount = [...files.keys()].filter(name => /^skills\/[^/]+\/SKILL\.md$/.test(name)).length;
+  const scriptCount = [...files.keys()].filter(name => name.startsWith('scripts/')).length;
+  return `# ${plugin.displayName}
+
+${FULL_LISTING.summary.join('\n\n')}
+
+## Try it
+
+Ask in plain language, for example:
+
+${FULL_LISTING.examples.map(example => `- "${example}"`).join('\n')}
+
+In Claude Code you can also run a workflow by name, such as ${command(FULL_LISTING.exampleCommand)}. If you are not sure where to start, ${command('start')} asks what you are working on and picks the workflow for you.
+
+## What's inside
+
+${skillCount} skills, ${manifest.commands.length} commands, ${manifest.agents.length} agents and ${scriptCount} helper scripts.
+
+### Commands
+
+${list(manifest.commands, command, 'commands')}
+
+### Agents
+
+${list(manifest.agents, name => `\`${name}\``, 'agents')}
+
+### Skills
+
+${skills.join('\n')}
+
+Claude loads a skill when your request matches it, so you rarely need to name one.
+
+### Helper scripts
+
+The scripts check finished documents against Leeward's rules, compare pricing data and capture public web pages as evidence. They need Node.js 22 or newer and use only its built-in modules, so nothing else is installed. Without Node.js, Claude skips those steps and the rest of Leeward works as usual.
+
+## Data and network
+
+Leeward sends nothing to its maintainers, collects no telemetry and reads no API keys. One script, the research collector, uses the network. It downloads the public pages it is given and, for a crates.io package page, that package's public record. It saves what it finds under \`.shipwright/\` in your project. The other scripts work offline.
+
+The research agents can also use Claude's own web search and page fetching when you ask for research. Finished work comes back in the conversation, and is saved to a file when you ask for one.
+
+The privacy policy is at ${plugin.privacyPolicyUrl}.
+
+## Troubleshooting
+
+If the commands don't appear after installing, reload Claude Code, then type \`/${plugin.name}:\` to see the list. Commands are namespaced, so \`/start\` on its own may belong to another plugin.
+
+If you also have Leeward Strategy or Leeward Delivery installed, remove them. This plugin contains everything in both, and keeping them gives you two copies of each command.
+
+For the helper scripts and project installs, see the [plugin guide](docs/plugin-guide.md).
+
+## Support
+
+Report problems or ask questions at ${plugin.supportUrl}. Leeward is MIT licensed, and the source is at ${REPOSITORY_URL}, under its original name, Shipwright.
+`;
+}
+
 // Explicit distribution allowlist. Never package credentials, local installs or run artifacts.
 export async function pluginFiles(root = SOURCE_ROOT, { edition = 'full' } = {}) {
   if (!EDITIONS[edition]) throw new Error(`Unknown edition: ${edition}`);
@@ -350,19 +433,21 @@ export async function pluginFiles(root = SOURCE_ROOT, { edition = 'full' } = {})
 }
 
 /**
- * The full bundle adds the listing icons, which project installs don't need. The directory
- * plugins carry no images: its automated review refuses a new plugin's images and fonts it
- * cannot check, and the listing icon is uploaded in the portal instead.
+ * The full bundle gets a listing README and listing agent descriptions; project installs keep the
+ * plugin guide and the source descriptions. No bundle carries images: the directory's automated
+ * review refuses a new plugin's images and fonts it cannot check, and the listing icon is
+ * uploaded in the portal instead.
  */
 export async function bundleFiles(root = SOURCE_ROOT, options = {}) {
   const files = await pluginFiles(root, options);
   if (DIRECTORY_PARTS[options.edition]) return files;
-  const icon = await readFile(path.join(root, 'assets/shipwright-icon.png'));
-  files.set('.claude-plugin/icon.png', icon);
-  files.set('assets/icon.png', icon);
-  const codex = JSON.parse(files.get('.codex-plugin/plugin.json'));
-  Object.assign(codex.interface, { logo: './assets/icon.png', composerIcon: './assets/icon.png' });
-  files.set('.codex-plugin/plugin.json', Buffer.from(JSON.stringify(codex, null, 2) + '\n'));
+  for (const name of JSON.parse(files.get('manifest.json')).agents) {
+    if (!DIRECTORY_AGENT_DESCRIPTIONS[name]) throw new Error(`No directory description for agent: ${name}`);
+    const text = files.get(`agents/${name}.md`).toString('utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, frontmatter =>
+      frontmatter.replace(/^description: [^\r\n]*/m, () => `description: ${JSON.stringify(DIRECTORY_AGENT_DESCRIPTIONS[name])}`));
+    files.set(`agents/${name}.md`, Buffer.from(text));
+  }
+  files.set('README.md', Buffer.from(fullReadme(files)));
   return files;
 }
 

@@ -10,8 +10,7 @@ Reload your host after installing this directory. In Claude Code, use namespaced
 product-management question in plain language.
 
 Use a direct command when you know the job. Use `/leeward:start` when you need help choosing a
-workflow. The included `README.md` is this guide; source-checkout development commands are not
-part of the plugin.
+workflow. Source-checkout development commands are not part of the plugin.
 
 ## Run included helpers
 

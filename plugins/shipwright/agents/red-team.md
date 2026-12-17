@@ -1,6 +1,6 @@
 ---
 name: red-team
-description: "Use proactively to pressure-test completed artifacts before they are shared or acted on. Reviews outputs for unsupported claims, hedging, scope drift, and buried critical issues."
+description: "Review agent that pressure-tests a finished artifact for unsupported claims, hedging, scope drift and buried issues. Use when the user asks for a critical review before sharing or acting on it."
 model: sonnet
 tools:
   - Read

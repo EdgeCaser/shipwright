@@ -1,6 +1,6 @@
 ---
 name: strategy-planner
-description: "Use proactively for strategy, positioning, prioritization, OKRs, and turning evidence into decisions. Challenges assumptions and makes trade-offs explicit."
+description: "Strategy agent for product strategy, positioning, prioritization and roadmap trade-offs. Use when the user asks to turn evidence into a strategic decision."
 model: sonnet
 tools:
   - Read

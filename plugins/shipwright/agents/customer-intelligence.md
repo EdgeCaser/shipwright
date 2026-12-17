@@ -1,6 +1,6 @@
 ---
 name: customer-intelligence
-description: "Use proactively for feedback synthesis, churn analysis, journey mapping, and voice-of-customer reporting. Continuously turns noisy customer signals into patterns."
+description: "Customer insight agent for feedback synthesis, churn analysis, journey mapping and voice-of-customer reports. Use when the user shares customer feedback or asks why customers leave."
 model: sonnet
 tools:
   - Read
