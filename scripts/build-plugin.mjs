@@ -71,7 +71,7 @@ export const FULL_LISTING = {
   exampleCommand: 'write-prd',
   entrySkills: ['leeward-concierge', 'leeward-research-brief'],
   summary: [
-    'Leeward gives Claude product-management frameworks for the whole job, from working out who the customer is and what to charge through to the PRD, the sprint plan and the stakeholder update.',
+    'Leeward gives Claude product management frameworks for the whole job, from working out who the customer is and what to charge through to the PRD, the sprint plan and the stakeholder update.',
     'The frameworks ask for evidence before they recommend anything, and mark the claims that still rest on a guess. A PRD with no real customer quote gets a visible gap where the quote should go, so nobody mistakes an invented one for research.',
     'It also includes a red-team review. Point it at a finished document and it looks for unsupported claims, scope drift and problems buried on page four.',
   ],
