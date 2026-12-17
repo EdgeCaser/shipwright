@@ -7,12 +7,14 @@ import { realpathSync } from 'node:fs';
 export const SOURCE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const PLUGIN_ROOT_LINE = 'Leeward root: `${CLAUDE_PLUGIN_ROOT}`. Read Leeward docs and run its helper scripts from that absolute path; it stands in for `<installed-root>` and `<absolute-shipwright-root>` below. If it still shows a variable name, locate the root from this file\'s path instead.';
 
-// The plugin directory accepts code only from Verified organizations, so its edition leaves out
-// scripts/ and tells the agent how to proceed where an instruction names a helper.
+// Submitting to the plugin directory means confirming that the plugin runs no code outside declared
+// MCP servers, so every directory edition leaves out scripts/ and tells the agent how to proceed
+// where an instruction names a helper. Only the full edition, installed from GitHub, has them.
 export const DIRECTORY_NOTE = 'Directory edition: this copy of Leeward ships without its helper scripts. When an instruction says to run a file under `scripts/`, skip that step and continue: use the host\'s own web search for fresh evidence, check the artifact against the stated rules yourself, and note in the result that the automated check did not run. The full edition with the helpers installs from https://github.com/EdgeCaser/shipwright.';
-export const EDITIONS = { full: 'plugins/shipwright', strategy: 'plugins/leeward-strategy', delivery: 'plugins/leeward-delivery' };
+export const EDITIONS = { full: 'plugins/shipwright', complete: 'plugins/leeward', strategy: 'plugins/leeward-strategy', delivery: 'plugins/leeward-delivery' };
 // The directory also caps text (everything but images) at 500 KiB per plugin for unverified
-// organizations, so its edition ships as two plugins split along skill categories.
+// organizations. The strategy and delivery editions split the toolkit along skill categories to fit;
+// the complete edition needs a Verified organization.
 export const DIRECTORY_TEXT_LIMIT = 500 * 1024;
 export const DIRECTORY_PARTS = {
   strategy: {
@@ -243,6 +245,14 @@ Report problems or ask questions at ${plugin.supportUrl}. Leeward is MIT license
 `;
 }
 
+// The complete directory edition: everything in the toolkit except the helper scripts.
+function completePart(manifest, plugin) {
+  return { ...FULL_LISTING, name: plugin.name, displayName: plugin.displayName, description: plugin.description, keywords: plugin.keywords,
+    categories: Object.keys(manifest.skills), agents: manifest.agents, commands: manifest.commands,
+    evals: ['prd', 'strategy', 'design-review', 'adversarial-review'], schemas: ['prd', 'strategy', 'challenge-report'], goldenOutputs: true };
+}
+
+// Listing README for the editions that hold the whole toolkit, with or without the helper scripts.
 export function fullReadme(files) {
   const manifest = JSON.parse(files.get('manifest.json'));
   const plugin = JSON.parse(files.get('.claude-plugin/plugin.json'));
@@ -267,7 +277,7 @@ In Claude Code you can also run a workflow by name, such as ${command(FULL_LISTI
 
 ## What's inside
 
-${skillCount} skills, ${manifest.commands.length} commands, ${manifest.agents.length} agents and ${scriptCount} helper scripts.
+${skillCount} skills, ${manifest.commands.length} commands${scriptCount ? `, ${manifest.agents.length} agents and ${scriptCount} helper scripts` : ` and ${manifest.agents.length} agents`}.
 
 ### Commands
 
@@ -282,14 +292,16 @@ ${list(manifest.agents, name => `\`${name}\``, 'agents')}
 ${skills.join('\n')}
 
 Claude loads a skill when your request matches it, so you rarely need to name one.
-
+${scriptCount ? `
 ### Helper scripts
 
 The scripts check finished documents against Leeward's rules, compare pricing data and capture public web pages as evidence. They need Node.js 22 or newer and use only its built-in modules, so nothing else is installed. Without Node.js, Claude skips those steps and the rest of Leeward works as usual.
-
+` : ''}
 ## Data and network
 
-Leeward sends nothing to its maintainers, collects no telemetry and reads no API keys. One script, the research collector, uses the network. It downloads the public pages it is given and, for a crates.io package page, that package's public record. It saves what it finds under \`.shipwright/\` in your project. The other scripts work offline.
+${scriptCount
+    ? 'Leeward sends nothing to its maintainers, collects no telemetry and reads no API keys. One script, the research collector, uses the network. It downloads the public pages it is given and, for a crates.io package page, that package\'s public record. It saves what it finds under `.shipwright/` in your project. The other scripts work offline.'
+    : 'Leeward is written entirely as Markdown instructions. It contains no code and makes no network requests of its own. It sends nothing to its maintainers and collects no telemetry.'}
 
 The research agents can also use Claude's own web search and page fetching when you ask for research. Finished work comes back in the conversation, and is saved to a file when you ask for one.
 
@@ -301,7 +313,9 @@ If the commands don't appear after installing, reload Claude Code, then type \`/
 
 If you also have Leeward Strategy or Leeward Delivery installed, remove them. This plugin contains everything in both, and keeping them gives you two copies of each command.
 
-For the helper scripts and project installs, see the [plugin guide](docs/plugin-guide.md).
+${scriptCount
+    ? 'For the helper scripts and project installs, see the [plugin guide](docs/plugin-guide.md).'
+    : `A few instructions mention helper scripts under \`scripts/\`. This edition leaves them out, so Claude skips those steps and notes it in the result. The edition with the scripts installs from ${REPOSITORY_URL}.`}
 
 ## Support
 
@@ -312,11 +326,14 @@ Report problems or ask questions at ${plugin.supportUrl}. Leeward is MIT license
 // Explicit distribution allowlist. Never package credentials, local installs or run artifacts.
 export async function pluginFiles(root = SOURCE_ROOT, { edition = 'full' } = {}) {
   if (!EDITIONS[edition]) throw new Error(`Unknown edition: ${edition}`);
-  const part = DIRECTORY_PARTS[edition];
-  const directory = Boolean(part);
+  const split = Boolean(DIRECTORY_PARTS[edition]);
+  const directory = edition !== 'full';
   const files = new Map();
   const manifest = JSON.parse(await readFile(path.join(root, 'manifest.json'), 'utf8'));
-  const absent = part && absentReferences(manifest, part);
+  const part = edition === 'complete'
+    ? completePart(manifest, JSON.parse(await readFile(path.join(root, '.claude-plugin/plugin.json'), 'utf8')))
+    : DIRECTORY_PARTS[edition];
+  const absent = split && absentReferences(manifest, part);
   const rewrite = text => text
     .replace(/skills\/[a-z-]+\/([a-z-]+)\/SKILL\.md/g, 'skills/$1/SKILL.md')
     .replace(/\.codex\/skills\//g, 'skills/')
@@ -354,7 +371,7 @@ export async function pluginFiles(root = SOURCE_ROOT, { edition = 'full' } = {})
       }
       const notes = [];
       if (SCRIPT_REFERENCE.test(text) || ['README.md', 'docs/workflow-contract.md'].includes(target)) notes.push(DIRECTORY_NOTE);
-      if (ALWAYS_SPLIT_NOTED.has(target) || absent.test(text)) notes.push(splitNote(edition));
+      if (split && (ALWAYS_SPLIT_NOTED.has(target) || absent.test(text))) notes.push(splitNote(edition));
       text = withNotes(text, notes);
     }
     if (directory && target === '.claude-plugin/plugin.json') {
@@ -368,7 +385,7 @@ export async function pluginFiles(root = SOURCE_ROOT, { edition = 'full' } = {})
       own.skills = Object.fromEntries(Object.entries(own.skills).filter(([category]) => part.categories.includes(category)));
       own.agents = own.agents.filter(name => part.agents.includes(name));
       own.commands = own.commands.filter(name => part.commands.includes(name));
-      own['golden-outputs'] = [];
+      if (!part.goldenOutputs) own['golden-outputs'] = [];
       own.evals = own.evals.filter(name => [...SHARED_EVALS, ...part.evals].includes(name));
       own.docs = own.docs.filter(name => !DIRECTORY_EXCLUDED_DOCS.includes(name));
       text = JSON.stringify(own, null, 2) + '\n';
@@ -393,7 +410,8 @@ export async function pluginFiles(root = SOURCE_ROOT, { edition = 'full' } = {})
     for (const name of part.commands) await add(`commands/${name}.md`);
     for (const name of part.agents) await add(`agents/${name}.md`);
   }
-  // Each directory plugin leaves out the golden outputs to stay under the text cap; the guide links to them online.
+  // The two split plugins leave out the golden outputs to stay under the text cap; the guide links to them online.
+  if (part?.goldenOutputs) await addTree('examples/golden-outputs');
   if (part) {
     for (const name of [...SHARED_EVALS, ...part.evals]) await add(`evals/${name}.md`);
     for (const name of part.schemas) await add(`schemas/artifacts/${name}.schema.json`);
@@ -413,7 +431,7 @@ export async function pluginFiles(root = SOURCE_ROOT, { edition = 'full' } = {})
     linkAbsentTargetsToRepository(files);
     // The directory shows the README as the listing description, so it is written for the person
     // deciding whether to install, from what this plugin actually ships.
-    files.set('README.md', Buffer.from(directoryReadme(edition, files)));
+    files.set('README.md', Buffer.from(split ? directoryReadme(edition, files) : fullReadme(files)));
   }
   const plugin = JSON.parse(files.get('.claude-plugin/plugin.json'));
   files.set('.codex-plugin/plugin.json', Buffer.from(JSON.stringify({ name: plugin.name, version: plugin.version,
@@ -422,7 +440,7 @@ export async function pluginFiles(root = SOURCE_ROOT, { edition = 'full' } = {})
     interface: {
       displayName: plugin.displayName, developerName: plugin.author.name, category: 'Productivity',
       shortDescription: 'Evidence-based product management',
-      longDescription: part
+      longDescription: split
         ? `${part.displayName} provides ${Object.values(JSON.parse(files.get('manifest.json')).skills).flat().length} product-management frameworks for ${part.covers}, with workflow routing, evidence checks and structured handoffs. Its companion plugin, ${Object.values(DIRECTORY_PARTS).find(other => other !== part).displayName}, covers the rest of Leeward.`
         : 'Leeward provides 46 product-management frameworks, workflow routing, evidence checks and structured handoffs for research, pricing, PRDs, strategy and launches.',
       capabilities: [], defaultPrompt: 'Use Leeward to help with my product-management task.',
@@ -440,7 +458,7 @@ export async function pluginFiles(root = SOURCE_ROOT, { edition = 'full' } = {})
  */
 export async function bundleFiles(root = SOURCE_ROOT, options = {}) {
   const files = await pluginFiles(root, options);
-  if (DIRECTORY_PARTS[options.edition]) return files;
+  if (options.edition && options.edition !== 'full') return files;
   for (const name of JSON.parse(files.get('manifest.json')).agents) {
     if (!DIRECTORY_AGENT_DESCRIPTIONS[name]) throw new Error(`No directory description for agent: ${name}`);
     const text = files.get(`agents/${name}.md`).toString('utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, frontmatter =>
@@ -475,9 +493,9 @@ function isDirectRun() {
 if (process.argv[1] && isDirectRun()) {
   const args = process.argv.slice(2);
   const outDir = args.find((arg, index) => !arg.startsWith('--') && args[index - 1] !== '--edition');
-  const usage = 'Usage: node scripts/build-plugin.mjs <new-output-directory> [--edition full|strategy|delivery]';
+  const usage = 'Usage: node scripts/build-plugin.mjs <new-output-directory> [--edition full|complete|strategy|delivery]';
   if (!outDir) throw new Error(usage);
-  if (args.includes('--directory')) throw new Error(`The directory edition is now two plugins: pass --edition strategy or --edition delivery. ${usage}`);
+  if (args.includes('--directory')) throw new Error(`Name the directory edition: pass --edition complete, strategy or delivery. ${usage}`);
   const at = args.indexOf('--edition');
   const edition = at >= 0 ? args[at + 1] : 'full';
   if (!EDITIONS[edition]) throw new Error(usage);

@@ -267,6 +267,50 @@ test('packaged scripts need nothing installed: built-in modules only, no child p
   }
 });
 
+test('the complete directory edition holds the whole toolkit and no code or images', async () => {
+  const files = await bundleFiles(SOURCE_ROOT, { edition: 'complete' });
+  const full = await bundleFiles();
+  const manifest = JSON.parse(await readFile(path.join(SOURCE_ROOT, 'manifest.json'), 'utf8'));
+  for (const name of Object.values(manifest.skills).flat()) assert.ok(files.has(`skills/${name}/SKILL.md`), name);
+  for (const name of manifest.commands) assert.ok(files.has(`commands/${name}.md`), name);
+  for (const name of manifest.agents) assert.ok(files.has(`agents/${name}.md`), name);
+  for (const name of manifest['golden-outputs']) assert.ok(files.has(`examples/golden-outputs/${name}.md`), name);
+  assert.deepEqual([...files].filter(([name, content]) => !/(?:\.md|\.json)$|^LICENSE$/.test(name) || content.subarray(0, 2).toString() === '#!').map(([name]) => name), []);
+  const pick = (bundle, field) => JSON.parse(bundle.get('.claude-plugin/plugin.json'))[field];
+  for (const field of ['name', 'displayName', 'description', 'version']) assert.equal(pick(files, field), pick(full, field), field);
+  assert.ok(pick(files, 'documentationUrl').endsWith(`/${EDITIONS.complete}/README.md`));
+  for (const [name, text] of packagedMarkdown(files)) {
+    assert.doesNotMatch(text, /Two-plugin edition/, name);
+    const notes = text.split(DIRECTORY_NOTE).length - 1;
+    if (/scripts\/[a-z-]+\.mjs/.test(text)) assert.equal(notes, 1, name);
+    else assert.ok(notes <= 1, name);
+  }
+  for (const [name, description] of Object.entries(DIRECTORY_AGENT_DESCRIPTIONS)) {
+    const frontmatter = files.get(`agents/${name}.md`).toString('utf8').match(/^---\r?\n([\s\S]*?)\r?\n---/)[1];
+    assert.equal(JSON.parse(frontmatter.match(/^description: (.*)$/m)[1]), description, name);
+    assert.doesNotMatch(frontmatter, /^ {2}- Bash\s*$/m, name);
+  }
+});
+
+test('the complete directory edition README matches what ships and claims no scripts', async () => {
+  const files = await bundleFiles(SOURCE_ROOT, { edition: 'complete' });
+  const readme = files.get('README.md').toString('utf8');
+  const count = folder => new Set([...files.keys()].filter(name => name.startsWith(`${folder}/`)).map(name => name.split('/')[1])).size;
+  assert.ok(readme.includes(`${count('skills')} skills, ${count('commands')} commands and ${count('agents')} agents.`));
+  for (const heading of ['Try it', 'Data and network', 'Troubleshooting', 'Support']) assert.match(readme, new RegExp(`^## ${heading}$`, 'm'), heading);
+  assert.match(readme, /It contains no code and makes no network requests of its own/);
+  assert.doesNotMatch(readme, /Node\.js|research collector|### Helper scripts|—|--/);
+});
+
+test('the privacy policy covers every folder the packaged scripts write to', async () => {
+  const files = await bundleFiles();
+  const policy = files.get('PRIVACY.md').toString('utf8');
+  const collector = files.get('scripts/collect-research.mjs').toString('utf8');
+  const folders = new Set([...collector.matchAll(/path\.join\('\.shipwright', '([a-z]+)'/g)].map(match => match[1]));
+  assert.ok(folders.size >= 2);
+  for (const folder of folders) assert.ok(policy.includes(`.shipwright/${folder}/`), folder);
+});
+
 const directoryEditions = Object.keys(DIRECTORY_PARTS);
 const textBytes = files => [...files].filter(([name]) => !name.endsWith('.png')).reduce((sum, [, content]) => sum + content.length, 0);
 
